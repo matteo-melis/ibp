@@ -1,0 +1,14 @@
+# large files and models
+data/
+*.pt
+*.pth
+
+# environment
+.env
+.venv
+.vscode/
+.idea/
+
+# cahce files
+__pycache__/
+*.pyc
