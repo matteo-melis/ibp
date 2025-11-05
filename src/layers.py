@@ -3,7 +3,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 class IBPSequential(nn.Sequential):
-    '''Wraps sequential module to supper bounds during forward pass instead of single input tensor.'''
+    '''Wraps sequential module to support bounds during forward pass instead of single input tensor.'''
     def __init__(self, *args):
         super().__init__(*args)
 

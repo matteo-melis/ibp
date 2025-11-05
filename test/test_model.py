@@ -77,7 +77,7 @@ def test_ibp_elision_strict_tightness():
     # ensure tightness of elision version
     diff = upper_full - elision_upper
     mean_improvement = diff.mean().item()
-    
+
     assert mean_improvement > 1e-4, (
         f"Expected elided bound to be *strictly* tighter, got mean diff={mean_improvement:.6f}"
     )
@@ -93,7 +93,7 @@ def test_ibp_basic_mlp_label_indexing():
 
     out = model(lower, upper, true_labels)
     assert out.shape == (2, 3)
-    # each sample's 'correct' class column is ~0 (W_true - W_true = 0)
+    # each samples 'correct' class column is ~0 (W_true - W_true = 0)
     correct_cols = out[torch.arange(2), true_labels]
     assert torch.allclose(correct_cols, torch.zeros_like(correct_cols), atol=1e-5)
 
