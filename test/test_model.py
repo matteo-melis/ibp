@@ -1,7 +1,6 @@
 import torch
 import pytest
-from src import IBPBasicMLPNetwork
-from src import IBPReLU, IBPLinear, IBPSequential
+from src import IBPBasicMLPNetwork, IBPReLU, IBPLinear, IBPSequential
 
 @pytest.mark.parametrize("batch_size,inp_dim,num_classes", [(4, 8, 3), (2, 5, 2)])
 def test_ibp_basic_mlp_shapes(batch_size, inp_dim, num_classes):
@@ -17,10 +16,10 @@ def test_ibp_basic_mlp_shapes(batch_size, inp_dim, num_classes):
     assert out.shape == (batch_size, num_classes)
     assert torch.isfinite(out).all()
 
-    # If bounds widen, upper bound should increase (monotonicity check)
+    # If initial bounds widen, upper bound should increase (monotonicity check)
     upper_wider = upper + 0.1
     out_wider = model(lower, upper_wider, true_labels)
-    assert (out_wider >= out - 1e-6).all(), "Upper bound should increase with wider intervals"
+    assert (out_wider >= out).all(), "Upper bound should increase with wider intervals"
 
 @pytest.mark.parametrize("batch_size,inp_dim,num_classes", [(5, 5, 10), (3, 5, 5)])
 def test_ibp_einsum(batch_size, inp_dim, num_classes):
@@ -45,7 +44,7 @@ def test_ibp_einsum(batch_size, inp_dim, num_classes):
         b_diff = b - b[true_labels[i]]
         expected[i] = x[i] @ W_diff.T + b_diff
 
-    assert torch.allclose(out_eq, expected, atol=1e-5), "IBP elision mismatch when no uncertainty"
+    assert torch.allclose(out_eq, expected), "IBP elision mismatch when no uncertainty"
 
 def test_ibp_elision_strict_tightness():
     '''
@@ -93,9 +92,9 @@ def test_ibp_basic_mlp_label_indexing():
 
     out = model(lower, upper, true_labels)
     assert out.shape == (2, 3)
-    # each samples 'correct' class column is ~0 (W_true - W_true = 0)
+    # each samples 'correct' class column should be ~0 (W_true - W_true = 0)
     correct_cols = out[torch.arange(2), true_labels]
-    assert torch.allclose(correct_cols, torch.zeros_like(correct_cols), atol=1e-5)
+    assert torch.allclose(correct_cols, torch.zeros_like(correct_cols))
 
 def test_large_batch():
     '''Stress test'''
