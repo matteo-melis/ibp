@@ -13,7 +13,7 @@ class IBPBasicMLPNetwork(nn.Module):
         self.final_layer = nn.Linear(16, out)
     
     @torch.no_grad()
-    def forward(self, lower: torch.Tensor, upper: torch.tensor, true_labels: list[int]) -> torch.Tensor:
+    def forward(self, lower: torch.Tensor, upper: torch.tensor, true_labels: torch.Tensor) -> torch.Tensor:
         ''' 
         Implements the forward pass of entire network.
         Calls interal forward method for all IBP layers and directly calculates last layer output (elision).
@@ -44,3 +44,8 @@ class IBPBasicMLPNetwork(nn.Module):
 
         # This is the upper bound of the logit difference: max(logit_i - logit_true)
         return c + r
+
+    @torch.no_grad()
+    def forward_clean(self, x: torch.Tensor) -> torch.tensor:
+        hidden_output = self.hidden_layers.forward_clean(x)
+        return self.final_layer.forward(hidden_output)
