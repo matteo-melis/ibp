@@ -9,6 +9,7 @@ data/
 .vscode/
 .idea/
 
-# cahce files
+# cache files
 __pycache__/
 *.pyc
+*.pytest_cache

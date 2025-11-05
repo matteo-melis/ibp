@@ -2,6 +2,16 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+class IBPSequential(nn.Sequential):
+    '''Wraps sequential module to supper bounds during forward pass instead of single input tensor.'''
+    def __init__(self, *args):
+        super().__init__(*args)
+
+    def forward(self, lower, upper):
+        for module in self:
+            lower, upper = module(lower, upper)
+        return lower, upper
+
 class IBPLinear(nn.Module):
     '''Linear layer module wrapper that propogates upper and lower bounds instead of input tensor'''
     def __init__(self, inp, out):

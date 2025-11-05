@@ -6,7 +6,7 @@ class IBPBasicMLPNetwork(nn.Module):
     '''Basic MLP network with IBP wrapped layers'''
     def __init__(self, inp = 32, out=2) -> None:
         super().__init__()
-        self.hidden_layers = nn.Sequential(
+        self.hidden_layers = layers.IBPSequential(
             layers.IBPLinear(inp, 16),
             layers.IBPReLU()
         )
@@ -20,11 +20,12 @@ class IBPBasicMLPNetwork(nn.Module):
         '''
 
         # get penultimate lower and upper bounds from output of hidden layers
-        lower_p, upper_p = self.hidden_layers(lower, upper)
+        bounds = (lower, upper)
+        lower_p, upper_p = self.hidden_layers(*bounds)
 
         # final layer elision logic (corresponds to Eq. 9 arXiv:1810.12715)
         W = self.final_layer.weight # [num_classes, hidden_dim]
-        b = self.final_layer.bias # [num_classes]
+        b = self.final_layer.bias   # [num_classes]
 
         # We create a pseudo weight matrix that corresponds to the logit difference between each class and the true class
         # then we apply standard IBP to this pseudo matrix. 
@@ -43,7 +44,3 @@ class IBPBasicMLPNetwork(nn.Module):
 
         # This is the upper bound of the logit difference: max(logit_i - logit_true)
         return c + r
-
-
-        
-
