@@ -45,6 +45,7 @@ class IBPAffine(nn.Module, ABC):
         return self.layer(input)
 
 class IBPLinear(IBPAffine):
+    '''IBP wrapper for nn.Linear that supports upper and lower bounds instead of single tensor.'''
     def __init__(self, inp, out):
         super().__init__(layer=nn.Linear(inp, out), affine_fn=F.linear)
     
@@ -52,6 +53,7 @@ class IBPLinear(IBPAffine):
         return {}
 
 class IBPConv2D(IBPAffine):
+    '''IBP wrapper for nn.Conv2d that supports upper and lower bounds instead of single tensor.'''
     def __init__(self, in_channels, out_channels, kernel_size, stride, padding=0):
         super().__init__(
             layer=nn.Conv2d(in_channels, out_channels, kernel_size, stride, padding), 
@@ -62,7 +64,7 @@ class IBPConv2D(IBPAffine):
         return {"stride": self.layer.stride, "padding": self.layer.padding}
     
 class IBPReLU(nn.Module):
-    '''ReLU activation layer module wrapper that propogate upper and lower bounds instead of input tensor.'''
+    '''IBP wrapper for nn.ReLU that supports upper and lower bounds instead of single tensor.'''
     def __init__(self):
         super().__init__()
 

@@ -1,5 +1,4 @@
 # large files and models
-data/
 *.pt
 *.pth
 
