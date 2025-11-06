@@ -63,14 +63,26 @@ class IBPConv2D(IBPAffine):
     def fn_kwargs(self):
         return {"stride": self.layer.stride, "padding": self.layer.padding}
     
-class IBPReLU(nn.Module):
-    '''IBP wrapper for nn.ReLU that supports upper and lower bounds instead of single tensor.'''
-    def __init__(self):
+class IBPMonotonic(nn.Module):
+    '''
+        IBP wrapper for monotonic functions that preserve bounds (e.g. ReLU, Flatten etc.).
+        Corresponding implementation of Eq. 7 in IBP paper (arXiv:1810.12715)
+    '''
+    def __init__(self, monotonic_fn: nn.Module):
         super().__init__()
+        self.fn = monotonic_fn
 
     def forward(self, lower: torch.Tensor, upper: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        '''Corresponding implementation of Eq. 7 in IBP paper (arXiv:1810.12715)'''
-        return F.relu(lower), F.relu(upper)
+        return self.fn(lower), self.fn(upper)
 
     def forward_clean(self, input: torch.Tensor) -> torch.Tensor:
-        return super().forward(input)
+        return self.fn(input)
+    
+class IBPReLU(IBPMonotonic):
+    def __init__(self):
+        super().__init__(monotonic_fn=nn.ReLU)
+
+class IBPFlatten(IBPMonotonic):
+    def __init__(self):
+        super().__init__(monotonic_fn=nn.Flatten)
+

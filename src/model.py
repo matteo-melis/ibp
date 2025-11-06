@@ -59,7 +59,6 @@ class IBPTinyMLP(IBPNetwork):
             final_layer = nn.Linear(16, out)
         )
 
-# TODO: Create layers.IBPFlatten 
 class IBPSmallCNN(IBPNetwork):
     '''Small CNN from IBP paper with wrapped layers'''
     def __init__(self, inp_channels = 1, out=10) -> None:
@@ -69,6 +68,7 @@ class IBPSmallCNN(IBPNetwork):
                 layers.IBPReLU(),
                 layers.IBPConv2D(in_channels=16, out_channels=32, kernel_size=4, stride=1), # outshape = (13 - 4)/1 + 1 = 10 -> (32, 10, 10)
                 layers.IBPReLU(),
+                layers.IBPFlatten(),
                 layers.IBPLinear(inp=32*10*10, out=100),
                 layers.IBPReLU()
             ),
@@ -88,7 +88,7 @@ class IBPMedCNN(IBPNetwork):
                 layers.IBPReLU(),
                 layers.IBPConv2D(in_channels=64, out_channels=64, kernel_size=4, stride=2), # outshape = (10 - 4)/2 + 1 = 4 -> (64, 4, 4)
                 layers.IBPReLU(),
-                nn.Flatten(),
+                layers.IBPFlatten(),
                 layers.IBPLinear(inp=64*4*4, out=512),
                 layers.IBPReLU(),
                 layers.IBPLinear(inp=512, out=512),
@@ -112,7 +112,7 @@ class IBPLargeCNN(IBPNetwork):
                 layers.IBPReLU(),
                 layers.IBPConv2D(in_channels=64, out_channels=128, kernel_size=3, stride=1), # outshape = (9 - 3)/1 + 1 = 7 -> (128, 7, 7)
                 layers.IBPReLU(),
-                nn.Flatten(),
+                layers.IBPFlatten(),
                 layers.IBPLinear(inp=128*7*7, out=512),
                 layers.IBPReLU()
             ),
