@@ -1,5 +1,5 @@
 import torch
-from . import IBPBasicMLPNetwork, IBPLoss, build_linear_scheduler, data_loader_MNIST
+from . import IBPTinyMLP, IBPLoss, build_linear_scheduler, data_loader_MNIST
 
 # parameters across all datasets as in the original paper appendix A
 GLOBAL_PARAMS = {
@@ -20,7 +20,7 @@ def train_MNIST():
         "rampup_steps": 10000,
     }
 
-    model = IBPBasicMLPNetwork() # TODO: this should be a CNN as outlined in the paper
+    model = IBPTinyMLP() # TODO: this should be a CNN as outlined in the paper
     optimizer = torch.optim.Adam(model.parameters(), lr=GLOBAL_PARAMS["adam_lr"])
     loss_fn = IBPLoss()
     train_data, train_labels = data_loader_MNIST()

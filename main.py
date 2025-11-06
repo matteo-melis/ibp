@@ -1,4 +1,4 @@
-from src.model import IBPBasicMLPNetwork
+from src.model import IBPTinyMLP
 
-model = IBPBasicMLPNetwork()
+model = IBPTinyMLP()
 print(model)

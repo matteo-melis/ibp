@@ -1,6 +1,6 @@
 import torch
 import torch.nn as nn
-from . import IBPBasicMLPNetwork
+from . import IBPNetwork
 
 class IBPLoss(nn.Module):
     '''
@@ -11,7 +11,7 @@ class IBPLoss(nn.Module):
         super().__init__()
         self.loss = loss
     
-    def forward(self, model: IBPBasicMLPNetwork, x: torch.Tensor, true_labels: torch.Tensor, eps: float, kappa: float):
+    def forward(self, model: IBPNetwork, x: torch.Tensor, true_labels: torch.Tensor, eps: float, kappa: float):
         # kappa * C.E-Loss(logits, y_true)
         logits = model.forward_clean(x)
         l_fit = kappa * self.loss(logits, true_labels)

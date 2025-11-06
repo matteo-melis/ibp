@@ -1,12 +1,12 @@
 import torch
 import pytest
-from src import IBPBasicMLPNetwork, IBPReLU, IBPLinear, IBPSequential
+from src import IBPTinyMLP, IBPReLU, IBPLinear, IBPSequential
 
 @pytest.mark.parametrize("batch_size,inp_dim,num_classes", [(4, 8, 3), (2, 5, 2)])
 def test_ibp_basic_mlp_shapes(batch_size, inp_dim, num_classes):
     '''Ensure output shape and basic properties are correct.'''
     torch.manual_seed(42)
-    model = IBPBasicMLPNetwork(inp=inp_dim, out=num_classes)
+    model = IBPTinyMLP(inp=inp_dim, out=num_classes)
 
     lower = torch.randn(batch_size, inp_dim)
     upper = lower + torch.abs(torch.randn_like(lower)) * 0.1  # ensure upper > lower
@@ -25,7 +25,7 @@ def test_ibp_basic_mlp_shapes(batch_size, inp_dim, num_classes):
 def test_ibp_einsum(batch_size, inp_dim, num_classes):
     ''' Confirm functionality of einsum logic.'''
     torch.manual_seed(42)
-    model = IBPBasicMLPNetwork(inp=inp_dim, out=num_classes)
+    model = IBPTinyMLP(inp=inp_dim, out=num_classes)
     true_labels = torch.randint(low=0, high=num_classes, size=(batch_size,))
 
     # When lower == upper, IBP reduces to exact linear evaluation (no uncertainty)
@@ -56,7 +56,7 @@ def test_ibp_elision_strict_tightness():
 
     # full IBP model
     IBP_model = IBPSequential(IBPLinear(inp_dim, hidden_dim), IBPReLU(), IBPLinear(hidden_dim, num_classes))
-    elision_model = IBPBasicMLPNetwork(inp=inp_dim, out=num_classes)
+    elision_model = IBPTinyMLP(inp=inp_dim, out=num_classes)
 
     # ensure both models have same weights
     elision_model.hidden_layers[0].layer.load_state_dict(IBP_model[0].layer.state_dict())
@@ -84,7 +84,7 @@ def test_ibp_elision_strict_tightness():
 def test_ibp_basic_mlp_label_indexing():
     '''Ensure label indexing works correctly for multiple labels.'''
     torch.manual_seed(42)
-    model = IBPBasicMLPNetwork(inp=4, out=3)
+    model = IBPTinyMLP(inp=4, out=3)
 
     lower = torch.zeros(2, 4)
     upper = torch.ones(2, 4)
@@ -99,7 +99,7 @@ def test_ibp_basic_mlp_label_indexing():
 def test_large_batch():
     '''Stress test'''
     torch.manual_seed(42)
-    model = IBPBasicMLPNetwork(inp=512, out=10)
+    model = IBPTinyMLP(inp=512, out=10)
     lower = torch.randn(64, 512)
     upper = lower + torch.abs(torch.randn_like(lower)) * 0.1
     labels = torch.randint(0, 10, (64,))

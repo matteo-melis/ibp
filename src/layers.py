@@ -13,10 +13,10 @@ class IBPSequential(nn.Sequential):
             lower, upper = module(lower, upper)
         return lower, upper
 
-    def forward_clean(self, input: torch.Tensor) -> torch.Tensor:
+    def forward_clean(self, x: torch.Tensor) -> torch.Tensor:
         for module in self:
-            out = module.forward_clean(input)
-        return out
+            x = module.forward_clean(x)
+        return x
     
 class IBPAffine(nn.Module, ABC):
     '''Corresponding implementation of Eq. 6 in IBP paper (arXiv:1810.12715)'''
@@ -40,6 +40,9 @@ class IBPAffine(nn.Module, ABC):
         r_out = self.fn(input=r_in, weight=torch.abs(W), bias=None, **self.fn_kwargs())
 
         return c_out - r_out, c_out + r_out
+
+    def forward_clean(self, input: torch.Tensor) -> torch.Tensor:
+        return self.layer(input)
 
 class IBPLinear(IBPAffine):
     def __init__(self, inp, out):

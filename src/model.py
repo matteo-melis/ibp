@@ -48,8 +48,19 @@ class IBPNetwork(nn.Module, ABC):
         hidden_output = self.hidden_layers.forward_clean(x)
         return self.final_layer.forward(hidden_output)
 
+class IBPTinyMLP(IBPNetwork):
+    '''Toy Model for sanity tests.'''
+    def __init__(self, inp, out):
+        super().__init__(
+            hidden_layers = layers.IBPSequential(
+                layers.IBPLinear(inp, 16),
+                layers.IBPReLU()
+            ), 
+            final_layer = nn.Linear(16, out)
+        )
+
 # TODO: Create layers.IBPFlatten 
-class IBPSmallCNN(nn.Module):
+class IBPSmallCNN(IBPNetwork):
     '''Small CNN from IBP paper with wrapped layers'''
     def __init__(self, inp_channels = 1, out=10) -> None:
         super().__init__(
@@ -64,7 +75,7 @@ class IBPSmallCNN(nn.Module):
             final_layer = nn.Linear(in_features=100, out_features=out)
         )
         
-class IBPMedCNN(nn.Module):
+class IBPMedCNN(IBPNetwork):
     '''Medium CNN from IBP paper with wrapped layers'''
     def __init__(self, inp_channels = 1, out=10) -> None:
         super().__init__(
@@ -86,7 +97,7 @@ class IBPMedCNN(nn.Module):
             final_layer = nn.Linear(in_features=512, out_features=out)
         )
 
-class IBPLargeCNN(nn.Module):
+class IBPLargeCNN(IBPNetwork):
     '''Large CNN from IBP paper with wrapped layers'''
     def __init__(self, inp_channels = 1, out=10) -> None:
         super().__init__(
