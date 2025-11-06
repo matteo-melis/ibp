@@ -1,6 +1,6 @@
 import torch
 import torch.nn as nn
-from src import IBPBasicMLPNetwork
+from . import IBPBasicMLPNetwork
 
 class IBPLoss(nn.Module):
     '''

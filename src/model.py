@@ -49,3 +49,61 @@ class IBPBasicMLPNetwork(nn.Module):
     def forward_clean(self, x: torch.Tensor) -> torch.tensor:
         hidden_output = self.hidden_layers.forward_clean(x)
         return self.final_layer.forward(hidden_output)
+
+# TODO: Swap the nn.Conv and nn.Flatten layers with IBP wrapped layers
+# TODO: Add forward logic
+class IBPSmallCNN(nn.Module):
+    '''Small CNN from IBP paper with wrapped layers'''
+    def __init__(self, inp_channels = 1, out=10) -> None:
+        super().__init__()
+        self.hidden_layers = layers.IBPSequential(
+            nn.Conv2d(in_channels=inp_channels, out_channels=16, kernel_size=4, stride=2), # outshape = (28 - 4 + 0)/2 + 1 = 13 -> (16, 13, 13)
+            layers.IBPReLU(),
+            nn.Conv2d(in_channels=16, out_channels=32, kernel_size=4, stride=1), # outshape = (13 - 4)/1 + 1 = 10 -> (32, 10, 10)
+            layers.IBPReLU(),
+            layers.IBPLinear(inp=32*10*10, out=100),
+            layers.IBPReLU()
+        )
+        self.final_layer = nn.Linear(in_features=100, out_features=out)
+
+class IBPMedCNN(nn.Module):
+    '''Medium CNN from IBP paper with wrapped layers'''
+    def __init__(self, inp_channels = 1, out=10) -> None:
+        super().__init__()
+        self.hidden_layers = layers.IBPSequential(
+            nn.Conv2d(in_channels=inp_channels, out_channels=32, kernel_size=3, stride=1), # outshape = (28 - 3 + 0)/1 + 1 = 26 -> (32, 26, 26)
+            layers.IBPReLU(),
+            nn.Conv2d(in_channels=32, out_channels=32, kernel_size=4, stride=2), # outshape = (26 - 4)/2 + 1 = 12 -> (32, 12, 12)
+            layers.IBPReLU(),
+            nn.Conv2d(in_channels=32, out_channels=64, kernel_size=3, stride=1), # outshape = (12 - 3)/1 + 1 = 10 -> (64, 10, 10)
+            layers.IBPReLU(),
+            nn.Conv2d(in_channels=64, out_channels=64, kernel_size=4, stride=2), # outshape = (10 - 4)/2 + 1 = 4 -> (64, 4, 4)
+            layers.IBPReLU(),
+            nn.Flatten(),
+            layers.IBPLinear(inp=64*4*4, out=512),
+            layers.IBPReLU(),
+            layers.IBPLinear(inp=512, out=512),
+            layers.IBPReLU()
+        )
+        self.final_layer = nn.Linear(in_features=512, out_features=out)
+
+class IBPLargeCNN(nn.Module):
+    '''Large CNN from IBP paper with wrapped layers'''
+    def __init__(self, inp_channels = 1, out=10) -> None:
+        super().__init__()
+        self.hidden_layers = layers.IBPSequential(
+            nn.Conv2d(in_channels=inp_channels, out_channels=64, kernel_size=3, stride=1), # outshape = (28 - 3 + 0)/1 + 1 = 26 -> (64, 26, 26)
+            layers.IBPReLU(),
+            nn.Conv2d(in_channels=32, out_channels=32, kernel_size=3, stride=1), # outshape = (26 - 3)/1 + 1 = 24 -> (64, 24, 24)
+            layers.IBPReLU(),
+            nn.Conv2d(in_channels=32, out_channels=128, kernel_size=3, stride=2), # outshape = (24 - 3)/2 + 1 = floor[11.5] ? -> (128, 11, 11) # TODO: confirm the floor here
+            layers.IBPReLU(),
+            nn.Conv2d(in_channels=64, out_channels=128, kernel_size=3, stride=1), # outshape = (11 - 3)/1 + 1 = 9 -> (128, 9, 9)
+            layers.IBPReLU(),
+            nn.Conv2d(in_channels=64, out_channels=128, kernel_size=3, stride=1), # outshape = (9 - 3)/1 + 1 = 7 -> (128, 7, 7)
+            layers.IBPReLU(),
+            nn.Flatten(),
+            layers.IBPLinear(inp=128*7*7, out=512),
+            layers.IBPReLU()
+        )
+        self.final_layer = nn.Linear(in_features=512, out_features=out)

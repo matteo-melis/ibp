@@ -1,5 +1,5 @@
 import torch
-from src import IBPBasicMLPNetwork, IBPLoss, build_linear_scheduler
+from . import IBPBasicMLPNetwork, IBPLoss, build_linear_scheduler, data_loader_MNIST
 
 # parameters across all datasets as in the original paper appendix A
 GLOBAL_PARAMS = {
@@ -23,13 +23,12 @@ def train_MNIST():
     model = IBPBasicMLPNetwork() # TODO: this should be a CNN as outlined in the paper
     optimizer = torch.optim.Adam(model.parameters(), lr=GLOBAL_PARAMS["adam_lr"])
     loss_fn = IBPLoss()
-
-    # TODO: Implement data loader class to load MNIST
-    # data_loader = ...
-    # assert (mnist_inputs.length / batch_size) * epochs ==  total_steps
+    train_data, train_labels = data_loader_MNIST()
+    # assert (len(train_labels) / MNIST_PARAMS["batch_size"]) * MNIST_PARAMS["epochs"] ==  MNIST_PARAMS["total_steps"]
 
     lr_scheduler = torch.optim.lr_scheduler.MultiStepLR(
         optimizer, milestones=GLOBAL_PARAMS["lr_decay_steps"], gamma=GLOBAL_PARAMS["adam_decay"]
     )
+    return train_data, train_labels
 
     # TODO: Implement full training loop here

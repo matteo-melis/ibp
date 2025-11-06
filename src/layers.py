@@ -13,7 +13,7 @@ class IBPSequential(nn.Sequential):
         return lower, upper
 
     def forward_clean(self, input: torch.Tensor) -> torch.Tensor:
-        for module in self.modules:
+        for module in self:
             out = module.forward_clean(input)
         return out
 
@@ -51,4 +51,3 @@ class IBPReLU(nn.Module):
 
     def forward_clean(self, input: torch.Tensor) -> torch.Tensor:
         return super().forward(input)
-    
