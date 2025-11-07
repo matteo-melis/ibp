@@ -1,4 +1,3 @@
-from src.model import IBPTinyMLP
+from src.train import train_mnist
 
-model = IBPTinyMLP()
-print(model)
+train_mnist()
