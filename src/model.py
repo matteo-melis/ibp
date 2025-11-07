@@ -10,7 +10,6 @@ class IBPNetwork(nn.Module, ABC):
         self.hidden_layers = hidden_layers
         self.final_layer = final_layer
     
-    @torch.no_grad()
     def forward(self, lower: torch.Tensor, upper: torch.tensor, true_labels: torch.Tensor) -> torch.Tensor:
         ''' 
         Implements the forward pass of entire network.
@@ -43,7 +42,6 @@ class IBPNetwork(nn.Module, ABC):
         # This is the upper bound of the logit difference: max(logit_i - logit_true)
         return c + r
 
-    @torch.no_grad()
     def forward_clean(self, x: torch.Tensor) -> torch.tensor:
         hidden_output = self.hidden_layers.forward_clean(x)
         return self.final_layer.forward(hidden_output)

@@ -1,6 +1,6 @@
 import torch
 import pytest
-from src import IBPTinyMLP, IBPReLU, IBPLinear, IBPSequential
+from src import IBPTinyMLP, IBPSmallCNN, IBPReLU, IBPLinear, IBPSequential, data_loader_MNIST
 
 @pytest.mark.parametrize("batch_size,inp_dim,num_classes", [(4, 8, 3), (2, 5, 2)])
 def test_ibp_basic_mlp_shapes(batch_size, inp_dim, num_classes):
@@ -96,13 +96,14 @@ def test_ibp_basic_mlp_label_indexing():
     correct_cols = out[torch.arange(2), true_labels]
     assert torch.allclose(correct_cols, torch.zeros_like(correct_cols))
 
-def test_large_batch():
-    '''Stress test'''
+def test_cnn_mnist_forward():
+    '''Smoke test for CNN forward pass on MNIST'''
     torch.manual_seed(42)
-    model = IBPTinyMLP(inp=512, out=10)
-    lower = torch.randn(64, 512)
-    upper = lower + torch.abs(torch.randn_like(lower)) * 0.1
-    labels = torch.randint(0, 10, (64,))
-    out = model(lower, upper, labels)
-    assert out.shape == (64, 10)
+    dataloader = data_loader_MNIST()
+    model = IBPSmallCNN()
+    eps = 0.1
+
+    for data, labels in dataloader:
+        model.forward_clean(data)
+        model.forward(lower = data - eps, upper= data + eps, true_labels = labels)
 

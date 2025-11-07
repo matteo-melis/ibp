@@ -14,17 +14,13 @@ GLOBAL_PARAMS = {
 
 MNIST_PARAMS = {
     "epochs": 100,
-    "batch_size": 100,      
     "total_steps": 60000,
     "warmup_steps": 2000,
     "rampup_steps": 10000,
 }
 
-
 def train_mnist():
-    train_data, train_labels = data_loader_MNIST() #TODO: Should I be shuffling data here?
-    train_data = train_data.unsqueeze(0)  # Add channel dimension for cnn [1, 28, 28]
-    
+    train_dataloader = data_loader_MNIST()
     model = IBPSmallCNN()
     optimizer = torch.optim.Adam(model.parameters(), lr=GLOBAL_PARAMS["adam_lr"])
     lr_scheduler = torch.optim.lr_scheduler.MultiStepLR(
@@ -36,8 +32,7 @@ def train_mnist():
     
     global_step = 0
     for epoch in range(MNIST_PARAMS['epochs']):
-        for i, data in enumerate(tqdm(train_data, desc=f"Epoch {epoch}")):
-            labels = train_labels[i]
+        for data, labels in tqdm(train_dataloader, desc=f"Epoch {epoch}"):
             kappa, eps = build_linear_scheduler(
                 global_step,
                 MNIST_PARAMS['warmup_steps'],

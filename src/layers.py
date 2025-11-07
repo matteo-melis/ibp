@@ -68,7 +68,7 @@ class IBPMonotonic(nn.Module):
         IBP wrapper for monotonic functions that preserve bounds (e.g. ReLU, Flatten etc.).
         Corresponding implementation of Eq. 7 in IBP paper (arXiv:1810.12715)
     '''
-    def __init__(self, monotonic_fn: Union[callable, nn.Module]):
+    def __init__(self, monotonic_fn: nn.Module):
         super().__init__()
         self.fn = monotonic_fn
 
@@ -80,9 +80,9 @@ class IBPMonotonic(nn.Module):
     
 class IBPReLU(IBPMonotonic):
     def __init__(self):
-        super().__init__(monotonic_fn=F.relu)
+        super().__init__(monotonic_fn=nn.ReLU())
 
 class IBPFlatten(IBPMonotonic):
     def __init__(self):
-        super().__init__(monotonic_fn=nn.Flatten)
+        super().__init__(monotonic_fn=nn.Flatten())
 
