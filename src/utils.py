@@ -10,12 +10,19 @@ def build_linear_scheduler(current_step: int, warmup_steps: int, rampup_steps: i
     if current_step <= warmup_steps:
         return kappa, eps
     
-    target_eps *= 1.1 # in the paper they increase by 10% during training for better generalisation
+    if current_step == warmup_steps + 1:
+        print(f"{warmup_steps} warm up steps complete, beginning ramp up stage")
+
+    target_eps += 0.1 # in the paper they increase by 10% during training for better generalisation
 
     if current_step <= warmup_steps + rampup_steps:
         ramp_slope = (current_step - warmup_steps) / rampup_steps
         eps = ramp_slope * target_eps
         kappa = 1.0 - ramp_slope * (1.0 - target_kappa)
+
+        if current_step == warmup_steps + rampup_steps:
+            print(f"{rampup_steps} ramp up steps complete! Final values are: epsilon = {eps}, kappa = {kappa}")
+
         return kappa, eps
     
     return target_kappa, target_eps
@@ -23,10 +30,14 @@ def build_linear_scheduler(current_step: int, warmup_steps: int, rampup_steps: i
 def data_loader_MNIST():
     ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     mnist_dir = os.path.join(ROOT_DIR, "data")
-    mnist = torchvision.datasets.MNIST(mnist_dir)
+    mnist_train = torchvision.datasets.MNIST(mnist_dir, train=True)
     train_loader = DataLoader(
-        TensorDataset(mnist.data.unsqueeze(1).float(), mnist.targets), # unsqueeze(1) so we have [batch, 1, channel, height] for CNN
+        TensorDataset(mnist_train.data.unsqueeze(1).float()/255, mnist_train.targets), # unsqueeze(1) so we have [batch, 1, channel, height] for CNN
         batch_size=100,
         shuffle=True #TODO: Should I be shuffling here?
     )
-    return train_loader
+    mnist_test = torchvision.datasets.MNIST(mnist_dir, train=False)
+    test_loader = DataLoader(
+        TensorDataset(mnist_test.data.unsqueeze(1).float()/255, mnist_test.targets), # unsqueeze(1) so we have [batch, 1, channel, height] for CNN
+    )
+    return train_loader, test_loader

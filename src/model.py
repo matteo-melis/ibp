@@ -39,7 +39,7 @@ class IBPNetwork(nn.Module, ABC):
         c = torch.einsum("bch,bh->bc", W_pseudo, c) + b_pseudo
         r = torch.einsum("bch,bh->bc", torch.abs(W_pseudo), r)
 
-        # This is the upper bound of the logit difference: max(logit_i - logit_true)
+        # This is the upper bound of the logit difference: max(logit_i - logit_true), [batch_size, num_classes]
         return c + r
 
     def forward_clean(self, x: torch.Tensor) -> torch.tensor:
@@ -58,7 +58,7 @@ class IBPTinyMLP(IBPNetwork):
         )
 
 class IBPSmallCNN(IBPNetwork):
-    '''Small CNN from IBP paper with wrapped layers'''
+    '''Small CNN from IBP paper (arXiv:1810.12715) with wrapped layers'''
     def __init__(self, inp_channels = 1, out=10) -> None:
         super().__init__(
             hidden_layers = layers.IBPSequential(
@@ -74,7 +74,7 @@ class IBPSmallCNN(IBPNetwork):
         )
         
 class IBPMedCNN(IBPNetwork):
-    '''Medium CNN from IBP paper with wrapped layers'''
+    '''Medium CNN from IBP paper (arXiv:1810.12715) with wrapped layers'''
     def __init__(self, inp_channels = 1, out=10) -> None:
         super().__init__(
             hidden_layers = layers.IBPSequential(
@@ -96,7 +96,7 @@ class IBPMedCNN(IBPNetwork):
         )
 
 class IBPLargeCNN(IBPNetwork):
-    '''Large CNN from IBP paper with wrapped layers'''
+    '''Large CNN from IBP paper (arXiv:1810.12715) with wrapped layers'''
     def __init__(self, inp_channels = 1, out=10) -> None:
         super().__init__(
             hidden_layers = layers.IBPSequential(

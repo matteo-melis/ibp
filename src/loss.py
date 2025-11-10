@@ -20,7 +20,8 @@ class IBPLoss(nn.Module):
             return l_fit
 
         # (1-kappa) * C.E-Loss(upperbound_logits, y_true)
-        lower, upper = x - eps, x + eps
+        lower = (x - eps).clamp(0, 1)
+        upper = (x + eps).clamp(0, 1)
         logit_upper = model(lower, upper, true_labels)
         l_rob = (1.0 - kappa) * self.loss(logit_upper, true_labels)
 
