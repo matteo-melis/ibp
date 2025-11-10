@@ -48,7 +48,7 @@ class IBPNetwork(nn.Module, ABC):
 
 class IBPTinyMLP(IBPNetwork):
     '''Toy Model for sanity tests.'''
-    def __init__(self, inp, out):
+    def __init__(self, inp=32, out=10):
         super().__init__(
             hidden_layers = layers.IBPSequential(
                 layers.IBPLinear(inp, 16),

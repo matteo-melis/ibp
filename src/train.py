@@ -1,45 +1,28 @@
 import torch
-from torch.utils.data import TensorDataset, DataLoader
 from tqdm import tqdm
 from . import IBPSmallCNN, IBPLoss, build_linear_scheduler, data_loader_MNIST
 
-# parameters across all datasets as in the original paper appendix A
-GLOBAL_PARAMS = {
-    "lr_decay_steps": [15000, 25000],
-    "adam_lr": 1e-3,
-    "adam_decay": 0.1, #10x decay
-    "target_eps": 0.3, # they test values between [0, 0.45]
-    "target_kappa": 0.5 # can also be 0, they use result of which ever performs better
-}
-
-MNIST_PARAMS = {
-    "epochs": 100,
-    "total_steps": 60_000,
-    "warmup_steps": 2_000,
-    "rampup_steps": 10_000,
-}
-
 MNIST_TRAIN_DATALOADER, MNIST_TEST_DATALOADER = data_loader_MNIST()
 
-def train_mnist():
+def train_mnist(cli_args):
     model = IBPSmallCNN()
-    optimizer = torch.optim.Adam(model.parameters(), lr=GLOBAL_PARAMS["adam_lr"])
+    optimizer = torch.optim.Adam(model.parameters(), lr=cli_args.adam_lr)
     lr_scheduler = torch.optim.lr_scheduler.MultiStepLR(
         optimizer, 
-        milestones=GLOBAL_PARAMS["lr_decay_steps"], 
-        gamma=GLOBAL_PARAMS["adam_decay"]
+        milestones=cli_args.lr_decay_steps, 
+        gamma=cli_args.adam_decay
     )
     loss_fn = IBPLoss()
     
     global_step = 0
-    for epoch in range(MNIST_PARAMS['epochs']):
+    for epoch in range(cli_args.epochs):
         for data, labels in tqdm(MNIST_TRAIN_DATALOADER, desc=f"Epoch {epoch}"):
             kappa, eps = build_linear_scheduler(
                 global_step,
-                MNIST_PARAMS['warmup_steps'],
-                MNIST_PARAMS['rampup_steps'],
-                GLOBAL_PARAMS['target_eps'],
-                GLOBAL_PARAMS['target_kappa']
+                cli_args.warmup_steps,
+                cli_args.rampup_steps,
+                cli_args.training_eps,
+                cli_args.target_kappa
             )
             
             optimizer.zero_grad()
@@ -50,12 +33,16 @@ def train_mnist():
             
             global_step += 1
         
-        print(f"Epoch {epoch} complete: epsilon = {eps}, kappa = {kappa}")
+        if epoch % 5 == 0:
+            std_acc, ver_acc = test_mnist(model, cli_args.target_eps)
+            print(f"Epoch {epoch} evaluation - Clean acc: {std_acc:.4f}, Verified acc: {ver_acc:.4f}, Epsilon = {eps}, Kappa = {kappa}")
+        else:
+            print(f"Epoch {epoch} complete: epsilon = {eps}, kappa = {kappa}")
     
     return model
 
 @torch.no_grad()
-def test_mnist(model):
+def test_mnist(model, target_eps):
     model.eval()
     total = 0
     std_correct = 0
@@ -68,8 +55,8 @@ def test_mnist(model):
         std_correct += (preds == labels).sum().item()
 
         # verified acc
-        lower = (data - GLOBAL_PARAMS['target_eps']).clamp(0,1)
-        upper = (data + GLOBAL_PARAMS['target_eps']).clamp(0,1)
+        lower = (data - target_eps).clamp(0,1)
+        upper = (data + target_eps).clamp(0,1)
         logits_upper = model.forward(lower=lower, upper=upper, true_labels=labels) # [batch, classes]
         # Set the true class difference to a large negative number
         batch_indices = torch.arange(labels.size(0))
@@ -83,8 +70,3 @@ def test_mnist(model):
     ver_acc = ver_correct / total
 
     return std_acc, ver_acc
-
-if __name__ == '__main__':
-    model = train_mnist()
-    results = test_mnist(model)
-    print(results)
