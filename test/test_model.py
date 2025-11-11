@@ -68,17 +68,21 @@ def test_ibp_elision_strict_tightness():
     lower, upper = x - eps, x + eps
 
     # naive full IBP
-    _, upper_full = IBP_model(lower, upper)
+    lower_full, upper_full = IBP_model(lower, upper) # this is the upper bound on the raw logits z_i, we need upper bound on logit difference
+    # we need to compute the upper bound of (z_i - z_true) this is essentially max(z_i - z_true) = max(z_i) - min(z_true)
+    # so we need to find lower bound of z_true
+    true_labels_lower_bound = lower_full[labels].unsqueeze(1)
+    naive_upper = upper_full - true_labels_lower_bound
 
     # elision version 
     elision_upper = elision_model(lower, upper, labels)
 
     # ensure tightness of elision version
-    diff = upper_full - elision_upper
+    diff = naive_upper - elision_upper
     mean_improvement = diff.mean().item()
 
-    assert mean_improvement > 1e-3, (
-        f"Expected elided bound to be *strictly* tighter, got mean diff={mean_improvement:.6f}"
+    assert mean_improvement > 0.1, (
+        f"Expected elided bound to be strictly tighter, got mean diff={mean_improvement:.6f}"
     )
 
 def test_ibp_basic_mlp_label_indexing():
