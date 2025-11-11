@@ -45,5 +45,5 @@ torch.save(trained_model.state_dict(), SAVE_PATH)
 print(f"Model saved to {SAVE_PATH}")
 
 if args.eval:
-    std_acc, ver_acc = test_mnist(trained_model, args.target_eps)
-    print(f"Model evaluation - Clean acc: {std_acc:.4f}, Verified acc: {ver_acc:.4f}")
+    std_err, ver_err = test_mnist(trained_model, args.target_eps)
+    print(f"Model evaluation - Nominal error rate: {std_err:.4f}, Verified error rate: {ver_err:.4f}")

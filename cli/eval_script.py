@@ -21,5 +21,5 @@ state_dict = torch.load(MODEL_PATH)
 model = MODEL_TYPE_MAP[args.model_type]
 model.load_state_dict(torch.load(MODEL_PATH))
 
-std_acc, ver_acc = test_mnist(model, args.target_eps)
-print(f"Model evaluation - Clean acc: {std_acc:.4f}, Verified acc: {ver_acc:.4f}")
+std_err, ver_err = test_mnist(model, args.target_eps)
+print(f"Model evaluation - Nominal error rate: {std_err:.4f}, Verified error rate: {ver_err:.4f}")

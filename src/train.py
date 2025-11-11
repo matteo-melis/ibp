@@ -66,7 +66,7 @@ def test_mnist(model, target_eps):
         ver_correct += (worst_case_diff < 0).sum().item()
 
     model.train()
-    std_acc = std_correct / total
-    ver_acc = ver_correct / total
+    std_err = 1 - (std_correct / total)
+    ver_err = 1 - (ver_correct / total)
 
-    return std_acc, ver_acc
+    return std_err, ver_err
