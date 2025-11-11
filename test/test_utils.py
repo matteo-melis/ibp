@@ -1,4 +1,3 @@
-import torch
 from src.utils import build_linear_scheduler, data_loader_MNIST
 
 def test_build_linear_scheduler_behavior():

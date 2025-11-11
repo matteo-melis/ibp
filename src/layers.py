@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from typing import Union
+
 class IBPSequential(nn.Sequential):
     '''Wraps sequential module to support bounds during forward pass instead of single input tensor.'''
     def __init__(self, *args):
