@@ -51,8 +51,8 @@ def test_ibp_elision_strict_tightness():
     Ensure elision of IBP on final layers yields strictly tighter upper bounds
     than naive propagation through the final linear layer.
     '''
-    torch.manual_seed(0)
-    B, inp_dim, hidden_dim, num_classes = 4, 32, 16, 10
+    torch.manual_seed(42)
+    inp_dim, hidden_dim, num_classes = 32, 16, 10
 
     # full IBP model
     IBP_model = IBPSequential(IBPLinear(inp_dim, hidden_dim), IBPReLU(), IBPLinear(hidden_dim, num_classes))
@@ -62,10 +62,10 @@ def test_ibp_elision_strict_tightness():
     elision_model.hidden_layers[0].layer.load_state_dict(IBP_model[0].layer.state_dict())
     elision_model.final_layer.load_state_dict(IBP_model[2].layer.state_dict())
 
-    # Input intervals
-    lower = torch.randn(B, inp_dim)
-    upper = lower + torch.abs(torch.randn_like(lower)) * 0.3
-    labels = torch.randint(0, num_classes, (B,))
+    x = torch.rand(size=torch.Size([hidden_dim, inp_dim]))
+    labels = torch.randint(low=0, high=num_classes, size=torch.Size([1]))
+    eps = 0.3
+    lower, upper = x - eps, x + eps
 
     # naive full IBP
     _, upper_full = IBP_model(lower, upper)
@@ -77,7 +77,7 @@ def test_ibp_elision_strict_tightness():
     diff = upper_full - elision_upper
     mean_improvement = diff.mean().item()
 
-    assert mean_improvement > 1e-4, (
+    assert mean_improvement > 1e-3, (
         f"Expected elided bound to be *strictly* tighter, got mean diff={mean_improvement:.6f}"
     )
 
@@ -99,11 +99,10 @@ def test_ibp_basic_mlp_label_indexing():
 def test_cnn_mnist_forward():
     '''Smoke test for CNN forward pass on MNIST'''
     torch.manual_seed(42)
-    dataloader = data_loader_MNIST()
+    train_loader, _ = data_loader_MNIST()
     model = IBPSmallCNN()
     eps = 0.1
 
-    for data, labels in dataloader:
+    for data, labels in train_loader:
         model.forward_clean(data)
         model.forward(lower = data - eps, upper= data + eps, true_labels = labels)
-

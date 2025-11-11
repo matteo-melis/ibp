@@ -32,7 +32,7 @@ def data_loader_MNIST():
     train_loader = DataLoader(
         TensorDataset(mnist_train.data.unsqueeze(1).float()/255, mnist_train.targets), # unsqueeze(1) so we have [batch, 1, channel, height] for CNN
         batch_size=100,
-        shuffle=True #TODO: Should I be shuffling here?
+        shuffle=True #TODO: Should I be shuffling here? Does it matter?
     )
     mnist_test = torchvision.datasets.MNIST(mnist_dir, train=False)
     test_loader = DataLoader(
