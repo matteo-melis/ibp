@@ -1,10 +1,11 @@
 import math
 import os
 import torch
+import torch.nn as nn
 import matplotlib.pyplot as plt
-from src import IBPSequential, IBPLinear, IBPReLU
 import random
 from random import randint
+from src import IBPNetwork, IBPSequential, IBPLinear, IBPReLU, train_simple_ibp
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 torch.manual_seed(42)
@@ -14,7 +15,7 @@ def figure4_plot():
     '''
         Script to generate Figure 4 from original IBP paper (arXiv:1810.12715)
     ''' 
-    batch_size, hidden_dim, input_dim = 13, 1, 2
+    batch_size = 13
     eps = 0.08
 
     # Generate a sample set of 13 points in R^2 all seperated by at least eps=0.08 under an l_inf setting
@@ -28,20 +29,15 @@ def figure4_plot():
     upper = (X + eps).clamp(0, 1)
 
     # Gowal et al. 2018 use a 2-100-100-100-2 fully connected MLP with ReLU activation
-    model = IBPSequential(
-                    IBPLinear(2, 100),
-                    IBPReLU(),
-                    IBPLinear(100, 100),
-                    IBPReLU(),
-                    IBPLinear(100, 100),
-                    IBPReLU(),
-                    IBPLinear(100, 2)
-                )
-
+    model = IBPNetwork(
+        hidden_layers=IBPSequential(IBPLinear(2, 100),IBPReLU(), IBPLinear(100, 100), IBPReLU(), IBPLinear(100, 100), IBPReLU()),
+        final_layer=nn.Linear(100, 2)
+    )
+    
     # take a single point from positive class and compute IBP bounds
     point_idx = randint(0, 4) 
     with torch.no_grad():
-        l_final, u_final = model(lower[point_idx], upper[point_idx])
+        l_final, u_final = model.forward_naive_IBP(lower[point_idx], upper[point_idx])
 
     # Compute 'true polytope' by dense sampling around the input space
     n_samples = 25000
@@ -70,6 +66,32 @@ def figure4_plot():
     plt.title("IBP Bounds vs Adversarial Polytope: Training Step 0")
     plt.legend(loc='upper left')
     plt.savefig(os.path.join(ROOT_DIR, "figures", "Figure_4_trainstep_0.png"))
+
+    # now train the model for 100 epochs, bounds should get tighter...
+    model_trained = train_simple_ibp(model, X, y, train_eps=eps, target_kappa=0.5)
+    with torch.no_grad():
+        l_final, u_final = model_trained.forward_naive_IBP(lower[point_idx], upper[point_idx])
+    with torch.no_grad():
+        polytope = model_trained.forward_clean(perturbed_space)
+    
+    plt.figure(figsize=(5,5))
+    # perturbed_space[:,0] (perturbed_space[:,1]) are the perturbed x-values (y-values resp.) from input [x, y] in R^2 
+    plt.scatter(perturbed_space[:,0], perturbed_space[:,1], alpha=0.2, color='gray', label="Original perturbed space")
+    # polytope[:,0] (polytope[:,1]) are the perturbed x-values (y-values resp.) from input [x, y] in R^2 after a forward pass through the network
+    plt.scatter(polytope[:,0], polytope[:,1], alpha=0.2, color='red', label="Adversarial polytope")
+
+    # Plot IBP bounds as a bounding box around the final polytope
+    rect_lower = l_final.squeeze(0)
+    rect_upper = u_final.squeeze(0)
+    plt.plot([rect_lower[0], rect_upper[0], rect_upper[0], rect_lower[0], rect_lower[0]],
+            [rect_lower[1], rect_lower[1], rect_upper[1], rect_upper[1], rect_lower[1]],
+            color='green', linewidth=2, label="IBP bounds")
+    plt.xlabel("$z_{K,1}$")
+    plt.ylabel("$z_{K,2}$")
+    plt.grid(True, linestyle=':', color='0.75')
+    plt.title("IBP Bounds vs Adversarial Polytope: Training Step 100")
+    plt.legend(loc='upper left')
+    plt.savefig(os.path.join(ROOT_DIR, "figures", "Figure_4_trainstep_100.png"))
 
 def _generate_samples_under_l_p_dist_constraints(num_samples=13, hidden_dim=1, input_dim=2, min_dist=0.08, lp_norm_setting=math.inf) -> torch.Tensor:
     '''
