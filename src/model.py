@@ -46,6 +46,25 @@ class IBPNetwork(nn.Module, ABC):
         hidden_output = self.hidden_layers.forward_clean(x)
         return self.final_layer.forward(hidden_output)
 
+    @torch.no_grad()
+    def forward_naive_IBP(self, lower: torch.Tensor, upper: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        '''
+        Avoids elision logic for final layer, applies standard IBP through entire network instead. 
+        Useful for plotting final bounding box for visuals.
+        '''
+        lower, upper = self.hidden_layers(lower, upper)
+        W, b = self.final_layer.weight, self.final_layer.bias
+
+        # compute center and radius
+        c_in = (upper + lower) / 2.
+        r_in = (upper - lower) / 2.
+
+        # propagate affine bounds
+        c_out = nn.functional.linear(input=c_in, weight=W, bias=b)
+        r_out = nn.functional.linear(input=r_in, weight=torch.abs(W), bias=None)
+
+        return c_out - r_out, c_out + r_out
+
 class IBPTinyMLP(IBPNetwork):
     '''Toy Model for sanity tests.'''
     def __init__(self, inp=32, out=10):

@@ -19,10 +19,14 @@ class IBPLoss(nn.Module):
         if eps == 0:
             return l_fit
 
-        # (1-kappa) * C.E-Loss(upperbound_logits, y_true)
         lower = (x - eps).clamp(0, 1)
         upper = (x + eps).clamp(0, 1)
+
+        # compute upper bound on the logit difference through an IBP forward pass
         logit_upper = model(lower, upper, true_labels)
+
+        # (1-kappa) * C.E-Loss(upperbound_logits, y_true)
         l_rob = (1.0 - kappa) * self.loss(logit_upper, true_labels)
 
+        # L_reg = kappa * C.E-Loss(logits, y_true) + (1-kappa) * C.E-Loss(upperbound_logits, y_true)
         return l_fit + l_rob

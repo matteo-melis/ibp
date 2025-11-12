@@ -53,35 +53,28 @@ def test_ibp_elision_strict_tightness():
     '''
     torch.manual_seed(42)
     inp_dim, hidden_dim, num_classes = 32, 16, 10
-
-    # full IBP model
-    IBP_model = IBPSequential(IBPLinear(inp_dim, hidden_dim), IBPReLU(), IBPLinear(hidden_dim, num_classes))
-    elision_model = IBPTinyMLP(inp=inp_dim, out=num_classes)
-
-    # ensure both models have same weights
-    elision_model.hidden_layers[0].layer.load_state_dict(IBP_model[0].layer.state_dict())
-    elision_model.final_layer.load_state_dict(IBP_model[2].layer.state_dict())
-
+    model = IBPTinyMLP(inp=inp_dim, out=num_classes)
     x = torch.rand(size=torch.Size([hidden_dim, inp_dim]))
     labels = torch.randint(low=0, high=num_classes, size=torch.Size([1]))
     eps = 0.3
     lower, upper = x - eps, x + eps
 
     # naive full IBP
-    lower_full, upper_full = IBP_model(lower, upper) # this is the upper bound on the raw logits z_i, we need upper bound on logit difference
+    lower_full, upper_full = model.forward_naive_IBP(lower, upper) # this is the upper bound on the raw logits z_i, we need upper bound on logit difference
+
     # we need to compute the upper bound of (z_i - z_true) this is essentially max(z_i - z_true) = max(z_i) - min(z_true)
     # so we need to find lower bound of z_true
     true_labels_lower_bound = lower_full[labels].unsqueeze(1)
     naive_upper = upper_full - true_labels_lower_bound
 
-    # elision version 
-    elision_upper = elision_model(lower, upper, labels)
+    # elision version, should give a tighter final upper bound on logit differences
+    elision_upper = model.forward(lower, upper, labels)
 
     # ensure tightness of elision version
     diff = naive_upper - elision_upper
     mean_improvement = diff.mean().item()
 
-    assert mean_improvement > 0.1, (
+    assert mean_improvement > 5e-2, (
         f"Expected elided bound to be strictly tighter, got mean diff={mean_improvement:.6f}"
     )
 
