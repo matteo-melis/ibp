@@ -5,6 +5,9 @@ from . import IBPSmallCNN, IBPLoss, build_linear_scheduler, data_loader_MNIST
 MNIST_TRAIN_DATALOADER, MNIST_TEST_DATALOADER = data_loader_MNIST()
 
 def train_mnist(cli_args, verbose=True):
+    '''
+    Trains the small CNN model on the MNIST dataset in the same way as in (arXiv:1810.12715)
+    '''
     model = IBPSmallCNN()
     optimizer = torch.optim.Adam(model.parameters(), lr=cli_args.adam_lr)
     lr_scheduler = torch.optim.lr_scheduler.MultiStepLR(
@@ -16,7 +19,7 @@ def train_mnist(cli_args, verbose=True):
     
     global_step = 0
     for epoch in range(cli_args.epochs):
-        for data, labels in tqdm(MNIST_TRAIN_DATALOADER, desc=f"Epoch {epoch}", disable=verbose):
+        for data, labels in tqdm(MNIST_TRAIN_DATALOADER, desc=f"Epoch {epoch}", disable = not verbose):
             kappa, eps = build_linear_scheduler(
                 global_step,
                 cli_args.warmup_steps,
@@ -43,6 +46,9 @@ def train_mnist(cli_args, verbose=True):
 
 @torch.no_grad()
 def test_mnist(model, target_eps):
+    '''
+    Test model against MNIST dataset returning standard and verified error rates
+    '''
     model.eval()
     total = 0
     std_correct = 0
@@ -73,3 +79,37 @@ def test_mnist(model, target_eps):
     ver_err = 1 - (ver_correct / total)
 
     return std_err, ver_err
+
+def train_simple_ibp(model, X_clean, y_labels, train_eps, target_kappa, warmup_steps=15, rampup_steps=25, epochs=100, verbose=True):
+    '''
+    A simple reusable trainer for IBP models on small datasets
+    '''
+    X_clean = X_clean.squeeze()
+    y_labels = y_labels.squeeze()
+    optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+    loss_fn = IBPLoss()
+    model.train()
+
+    step = 0
+    pbar = tqdm(range(epochs), desc="Training", disable=not verbose)
+    for i in pbar:
+        kappa, eps = build_linear_scheduler(
+                step,
+                warmup_steps,
+                rampup_steps,
+                train_eps,
+                target_kappa
+            )
+        optimizer.zero_grad()
+        loss = loss_fn(model, X_clean, y_labels, eps, kappa)
+        loss.backward()
+        optimizer.step()
+        step += 1
+
+        if i % 20 == 0:
+            pbar.set_postfix({"loss": f"{loss.item():.4f}"})
+
+    if verbose:
+        print(f"Training complete. Final Loss: {loss.item():.4f}")
+
+    return model

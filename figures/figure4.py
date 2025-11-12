@@ -1,11 +1,12 @@
 import math
+import os
 import torch
 import matplotlib.pyplot as plt
 from src import IBPSequential, IBPLinear, IBPReLU
 import random
 from random import randint
 
-
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 torch.manual_seed(42)
 random.seed(42)
 
@@ -20,7 +21,7 @@ def figure4_plot():
     X = _generate_samples_under_l_p_dist_constraints()
 
     # [5 pos class, 8 neg class]
-    y = torch.zeros(size=torch.Size([batch_size]), dtype=torch.int).unsqueeze(1)
+    y = torch.zeros(size=torch.Size([batch_size]), dtype=torch.long).unsqueeze(1)
     y[0:4] = 1
 
     lower = (X - eps).clamp(0, 1)
@@ -52,10 +53,12 @@ def figure4_plot():
         polytope = model.forward_clean(perturbed_space)
 
     plt.figure(figsize=(5,5))
-    # polytope[:,0] are the perturbed final values of the x-values from input [x, y] in R^2 (Z_k,1 in paper) and vice versa
-    plt.scatter(polytope[:,0], polytope[:,1], alpha=0.2, color='gray', label="Adversarial polytope")
+    # perturbed_space[:,0] (perturbed_space[:,1]) are the perturbed x-values (y-values resp.) from input [x, y] in R^2 
+    plt.scatter(perturbed_space[:,0], perturbed_space[:,1], alpha=0.2, color='gray', label="Original perturbed space")
+    # polytope[:,0] (polytope[:,1]) are the perturbed x-values (y-values resp.) from input [x, y] in R^2 after a forward pass through the network
+    plt.scatter(polytope[:,0], polytope[:,1], alpha=0.2, color='red', label="Adversarial polytope")
 
-    # Plot IBP bounds as a bounding box
+    # Plot IBP bounds as a bounding box around the final polytope
     rect_lower = l_final.squeeze(0)
     rect_upper = u_final.squeeze(0)
     plt.plot([rect_lower[0], rect_upper[0], rect_upper[0], rect_lower[0], rect_lower[0]],
@@ -64,9 +67,9 @@ def figure4_plot():
     plt.xlabel("$z_{K,1}$")
     plt.ylabel("$z_{K,2}$")
     plt.grid(True, linestyle=':', color='0.75')
-    plt.title("IBP Bounds vs True Polytope: Training Step 0")
-    plt.legend(loc='upper right')
-    plt.show()
+    plt.title("IBP Bounds vs Adversarial Polytope: Training Step 0")
+    plt.legend(loc='upper left')
+    plt.savefig(os.path.join(ROOT_DIR, "figures", "Figure_4_trainstep_0.png"))
 
 def _generate_samples_under_l_p_dist_constraints(num_samples=13, hidden_dim=1, input_dim=2, min_dist=0.08, lp_norm_setting=math.inf) -> torch.Tensor:
     '''
