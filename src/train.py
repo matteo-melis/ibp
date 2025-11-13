@@ -1,4 +1,5 @@
 import torch
+import torch.nn as nn
 from tqdm import tqdm
 from . import IBPSmallCNN, IBPLoss, build_linear_scheduler, data_loader_MNIST
 
@@ -102,6 +103,34 @@ def train_simple_ibp(model, X_clean, y_labels, train_eps, target_kappa, warmup_s
             )
         optimizer.zero_grad()
         loss = loss_fn(model, X_clean, y_labels, eps, kappa)
+        loss.backward()
+        optimizer.step()
+        step += 1
+
+        if i % 20 == 0:
+            pbar.set_postfix({"loss": f"{loss.item():.4f}"})
+
+    if verbose:
+        print(f"Training complete. Final Loss: {loss.item():.4f}")
+
+    return model
+
+def train_standard(model: nn.Module, X_clean: torch.Tensor, y_labels: torch.Tensor, epochs=100, verbose=True) -> nn.Module:
+    '''
+    A simple reusable trainer for IBP models on small datasets
+    '''
+    X_clean = X_clean.squeeze()
+    y_labels = y_labels.squeeze()
+    optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+    loss_criterion = nn.CrossEntropyLoss()
+    model.train()
+
+    step = 0
+    pbar = tqdm(range(epochs), desc="Training", disable=not verbose)
+    for i in pbar:
+        optimizer.zero_grad()
+        logits = model.forward(X_clean)
+        loss = loss_criterion(logits, y_labels)
         loss.backward()
         optimizer.step()
         step += 1

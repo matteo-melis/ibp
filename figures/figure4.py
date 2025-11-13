@@ -5,7 +5,8 @@ import torch.nn as nn
 import matplotlib.pyplot as plt
 import random
 from random import randint
-from src import IBPNetwork, IBPSequential, IBPLinear, IBPReLU, train_simple_ibp
+from src import IBPNetwork, IBPSequential, IBPLinear, IBPReLU, train_simple_ibp, train_standard
+from src.train import train_standard
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 torch.manual_seed(42)
@@ -23,7 +24,7 @@ def figure4_plot():
 
     # [5 pos class, 8 neg class]
     y = torch.zeros(size=torch.Size([batch_size]), dtype=torch.long).unsqueeze(1)
-    y[0:4] = 1
+    y[0:5] = 1
 
     lower = (X - eps).clamp(0, 1)
     upper = (X + eps).clamp(0, 1)
@@ -65,7 +66,7 @@ def figure4_plot():
     plt.grid(True, linestyle=':', color='0.75')
     plt.title("IBP Bounds vs Adversarial Polytope: Training Step 0")
     plt.legend(loc='upper left')
-    plt.savefig(os.path.join(ROOT_DIR, "figures", "Figure_4_trainstep_0.png"))
+    plt.savefig(os.path.join(ROOT_DIR, "figures", "Figure_4_trainstep_100.png"))
 
     # now train the model for 100 epochs, bounds should get tighter...
     model_trained = train_simple_ibp(model, X, y, train_eps=eps, target_kappa=0.5)
@@ -93,8 +94,8 @@ def figure4_plot():
     plt.legend(loc='upper left')
     plt.savefig(os.path.join(ROOT_DIR, "figures", "Figure_4_trainstep_100.png"))
 
-    # now train the model for 1000 epochs, bounds should get tighter...
-    model_trained = train_simple_ibp(model, X, y, train_eps=eps, target_kappa=0.5, warmup_steps=100, rampup_steps=200, epochs=1000)
+    # now train the model for 800 epochs, bounds should get tighter...
+    model_trained = train_simple_ibp(model, X, y, train_eps=eps, target_kappa=0.5, warmup_steps=100, rampup_steps=200, epochs=800)
     with torch.no_grad():
         l_final, u_final = model_trained.forward_naive_IBP(lower[point_idx], upper[point_idx])
     with torch.no_grad():
@@ -116,14 +117,85 @@ def figure4_plot():
     plt.xlabel("$z_{K,1}$ (Class 0 logits)")
     plt.ylabel("$z_{K,2}$ (Class 1 logits)")
     plt.grid(True, linestyle=':', color='0.75')
-    plt.title("IBP Bounds vs Adversarial Polytope: Training Step 1000")
+    plt.title("IBP Bounds vs Adversarial Polytope: Training Step 800")
     plt.legend(loc='upper right')
-    plt.savefig(os.path.join(ROOT_DIR, "figures", "Figure_4_trainstep_1000.png"))
+    plt.savefig(os.path.join(ROOT_DIR, "figures", "Figure_4_trainstep_800.png"))
+
+    plot_decision_boundaries()
+
+def plot_decision_boundaries():
+    '''
+    Plots the decision boundaries of standard trained and IBP trained models.
+    Inspired from Figure 3 of 'Provable Defenses via the Convex Outer Adversarial Polytope' (Wong et. al 2018, arXiv: 1711.00851)
+    '''
+    X = _generate_samples_under_l_p_dist_constraints(num_samples=12)
+    y = torch.zeros(size=torch.Size([12]), dtype=torch.long).unsqueeze(1)
+    y[0:5] = 1
+
+    # create a dense grid of points to pass through network later to get decision boundary
+    xs = torch.linspace(0, 1, 1000)
+    ys = torch.linspace(0, 1, 1000)
+    x_grid, y_grid = torch.meshgrid(xs, ys, indexing='xy')
+    grid_points = torch.stack([x_grid.flatten(), y_grid.flatten()], dim=1)
+
+    # train a standard and IBP model for 1000 epochs
+    model_std = nn.Sequential(nn.Linear(2, 100), nn.ReLU(), nn.Linear(100, 100), nn.ReLU(), nn.Linear(100, 100), nn.ReLU())
+    model_std = train_standard(model_std, X, y, epochs=1000)
+    model_ibp = IBPNetwork(
+        hidden_layers=IBPSequential(IBPLinear(2, 100),IBPReLU(), IBPLinear(100, 100), IBPReLU(), IBPLinear(100, 100), IBPReLU()),
+        final_layer=nn.Linear(100, 2)
+    ) 
+    model_ibp = train_simple_ibp(model_ibp, X, y, train_eps=0.08, target_kappa=0.5, warmup_steps=100, rampup_steps=200, epochs=1000)
+
+    # get predictions for our input space
+    with torch.no_grad():
+        ibp_grid_logits = model_ibp.forward_clean(grid_points)
+        std_grid_logits = model_std.forward(grid_points)
+    
+    pred_grid_std = torch.argmax(std_grid_logits, dim=1).reshape(1000, 1000)
+    pred_grid_ibp = torch.argmax(ibp_grid_logits, dim=1).reshape(1000, 1000)
+
+    fig, axs = plt.subplots(1, 2, figsize=(10, 5))
+    for ax, preds, title in zip(
+        axs,
+        [pred_grid_std, pred_grid_ibp],
+        ["Standard training", "IBP robust training"]
+    ):
+        # plot decision boundaries
+        ax.contourf(x_grid, y_grid, preds, levels=1, cmap="coolwarm", alpha=0.5)
+
+        # plot training samples
+        colors = ["red" if label == 1 else "blue" for label in y]
+        ax.scatter(X[:, :, 0], X[:, :, 1], c=colors, edgecolor="k", s=60)
+
+        # plot L_inf boxes around each input 
+        eps = 0.08
+        for (x0, x1) in X[:, 0, :]:
+            rect = plt.Rectangle(
+                (x0 - eps, x1 - eps),
+                2 * eps,
+                2 * eps,
+                linewidth=1.0,
+                edgecolor="black",
+                facecolor="none"
+            )
+            ax.add_patch(rect)
+
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.set_title(title)
+        ax.set_xlabel("$x_1$")
+        ax.set_ylabel("$x_2$")
+        ax.set_aspect("equal")
+
+    plt.tight_layout()
+    plt.savefig(os.path.join(ROOT_DIR, "figures", "decision_boundary.png"))
 
 def _generate_samples_under_l_p_dist_constraints(num_samples=13, hidden_dim=1, input_dim=2, min_dist=0.08, lp_norm_setting=math.inf) -> torch.Tensor:
     '''
         Naive method to generate a tensor of points all spaced apart by a certain Lp norm metric distance.
     '''
+    min_dist = 2 * min_dist # length of bounding boxes sides are 2 * epsilon
     points_list = []
     max_attempts = 1000 * num_samples
     attempts = 0
