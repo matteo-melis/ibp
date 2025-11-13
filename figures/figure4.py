@@ -60,8 +60,8 @@ def figure4_plot():
     plt.plot([rect_lower[0], rect_upper[0], rect_upper[0], rect_lower[0], rect_lower[0]],
             [rect_lower[1], rect_lower[1], rect_upper[1], rect_upper[1], rect_lower[1]],
             color='green', linewidth=2, label="IBP bounds")
-    plt.xlabel("$z_{K,1}$")
-    plt.ylabel("$z_{K,2}$")
+    plt.xlabel("$z_{K,1}$ (Class 0 logits)")
+    plt.ylabel("$z_{K,2}$ (Class 1 logits)")
     plt.grid(True, linestyle=':', color='0.75')
     plt.title("IBP Bounds vs Adversarial Polytope: Training Step 0")
     plt.legend(loc='upper left')
@@ -86,12 +86,39 @@ def figure4_plot():
     plt.plot([rect_lower[0], rect_upper[0], rect_upper[0], rect_lower[0], rect_lower[0]],
             [rect_lower[1], rect_lower[1], rect_upper[1], rect_upper[1], rect_lower[1]],
             color='green', linewidth=2, label="IBP bounds")
-    plt.xlabel("$z_{K,1}$")
-    plt.ylabel("$z_{K,2}$")
+    plt.xlabel("$z_{K,1}$ (Class 0 logits)")
+    plt.ylabel("$z_{K,2}$ (Class 1 logits)")
     plt.grid(True, linestyle=':', color='0.75')
     plt.title("IBP Bounds vs Adversarial Polytope: Training Step 100")
     plt.legend(loc='upper left')
     plt.savefig(os.path.join(ROOT_DIR, "figures", "Figure_4_trainstep_100.png"))
+
+    # now train the model for 1000 epochs, bounds should get tighter...
+    model_trained = train_simple_ibp(model, X, y, train_eps=eps, target_kappa=0.5, warmup_steps=100, rampup_steps=200, epochs=1000)
+    with torch.no_grad():
+        l_final, u_final = model_trained.forward_naive_IBP(lower[point_idx], upper[point_idx])
+    with torch.no_grad():
+        polytope = model_trained.forward_clean(perturbed_space)
+    
+    
+    plt.figure(figsize=(5,5))
+    # perturbed_space[:,0] (perturbed_space[:,1]) are the perturbed x-values (y-values resp.) from input [x, y] in R^2 
+    plt.scatter(perturbed_space[:,0], perturbed_space[:,1], alpha=0.2, color='gray', label="Original perturbed space")
+    # polytope[:,0] (polytope[:,1]) are the perturbed x-values (y-values resp.) from input [x, y] in R^2 after a forward pass through the network
+    plt.scatter(polytope[:,0], polytope[:,1], alpha=0.2, color='red', label="Adversarial polytope")
+
+    # Plot IBP bounds as a bounding box around the final polytope
+    rect_lower = l_final.squeeze(0)
+    rect_upper = u_final.squeeze(0)
+    plt.plot([rect_lower[0], rect_upper[0], rect_upper[0], rect_lower[0], rect_lower[0]],
+            [rect_lower[1], rect_lower[1], rect_upper[1], rect_upper[1], rect_lower[1]],
+            color='green', linewidth=2, label="IBP bounds")
+    plt.xlabel("$z_{K,1}$ (Class 0 logits)")
+    plt.ylabel("$z_{K,2}$ (Class 1 logits)")
+    plt.grid(True, linestyle=':', color='0.75')
+    plt.title("IBP Bounds vs Adversarial Polytope: Training Step 1000")
+    plt.legend(loc='upper right')
+    plt.savefig(os.path.join(ROOT_DIR, "figures", "Figure_4_trainstep_1000.png"))
 
 def _generate_samples_under_l_p_dist_constraints(num_samples=13, hidden_dim=1, input_dim=2, min_dist=0.08, lp_norm_setting=math.inf) -> torch.Tensor:
     '''
