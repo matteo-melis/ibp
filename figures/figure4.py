@@ -1,3 +1,4 @@
+import copy
 import math
 import os
 import torch
@@ -48,80 +49,61 @@ def figure4_plot():
     # forward clean to see where outputs map
     with torch.no_grad():
         polytope = model.forward_clean(perturbed_space)
-
-    plt.figure(figsize=(5,5))
-    # perturbed_space[:,0] (perturbed_space[:,1]) are the perturbed x-values (y-values resp.) from input [x, y] in R^2 
-    plt.scatter(perturbed_space[:,0], perturbed_space[:,1], alpha=0.2, color='gray', label="Original perturbed space")
-    # polytope[:,0] (polytope[:,1]) are the perturbed x-values (y-values resp.) from input [x, y] in R^2 after a forward pass through the network
-    plt.scatter(polytope[:,0], polytope[:,1], alpha=0.2, color='red', label="Adversarial polytope")
-
-    # Plot IBP bounds as a bounding box around the final polytope
-    rect_lower = l_final.squeeze(0)
-    rect_upper = u_final.squeeze(0)
-    plt.plot([rect_lower[0], rect_upper[0], rect_upper[0], rect_lower[0], rect_lower[0]],
-            [rect_lower[1], rect_lower[1], rect_upper[1], rect_upper[1], rect_lower[1]],
-            color='green', linewidth=2, label="IBP bounds")
-    plt.xlabel("$z_{K,1}$ (Class 0 logits)")
-    plt.ylabel("$z_{K,2}$ (Class 1 logits)")
-    plt.grid(True, linestyle=':', color='0.75')
-    plt.title("IBP Bounds vs Adversarial Polytope: Training Step 0")
-    plt.legend(loc='upper left')
-    plt.savefig(os.path.join(ROOT_DIR, "figures", "Figure_4_trainstep_100.png"))
+    
+    _, axes = plt.subplots(1, 3, figsize=(15, 5))
+    titles = [
+        "IBP Bounds vs Adversarial Polytope (0 Steps)",
+        "IBP Bounds vs Adversarial Polytope (100 Steps)",
+        "IBP Bounds vs Adversarial Polytope (800 Steps)"
+    ]
+    ax0 = axes[0]
+    plot_single_fig4(ax0, perturbed_space, polytope, l_final, u_final, titles[0])
 
     # now train the model for 100 epochs, bounds should get tighter...
-    model_trained = train_simple_ibp(model, X, y, train_eps=eps, target_kappa=0.5)
+    model_trained_100 = train_simple_ibp(copy.deepcopy(model), X, y, train_eps=eps, target_kappa=0.5)
     with torch.no_grad():
-        l_final, u_final = model_trained.forward_naive_IBP(lower[point_idx], upper[point_idx])
+        l_final, u_final = model_trained_100.forward_naive_IBP(lower[point_idx], upper[point_idx])
     with torch.no_grad():
-        polytope = model_trained.forward_clean(perturbed_space)
-    
-    plt.figure(figsize=(5,5))
-    # perturbed_space[:,0] (perturbed_space[:,1]) are the perturbed x-values (y-values resp.) from input [x, y] in R^2 
-    plt.scatter(perturbed_space[:,0], perturbed_space[:,1], alpha=0.2, color='gray', label="Original perturbed space")
-    # polytope[:,0] (polytope[:,1]) are the perturbed x-values (y-values resp.) from input [x, y] in R^2 after a forward pass through the network
-    plt.scatter(polytope[:,0], polytope[:,1], alpha=0.2, color='red', label="Adversarial polytope")
+        polytope = model_trained_100.forward_clean(perturbed_space)
 
-    # Plot IBP bounds as a bounding box around the final polytope
-    rect_lower = l_final.squeeze(0)
-    rect_upper = u_final.squeeze(0)
-    plt.plot([rect_lower[0], rect_upper[0], rect_upper[0], rect_lower[0], rect_lower[0]],
-            [rect_lower[1], rect_lower[1], rect_upper[1], rect_upper[1], rect_lower[1]],
-            color='green', linewidth=2, label="IBP bounds")
-    plt.xlabel("$z_{K,1}$ (Class 0 logits)")
-    plt.ylabel("$z_{K,2}$ (Class 1 logits)")
-    plt.grid(True, linestyle=':', color='0.75')
-    plt.title("IBP Bounds vs Adversarial Polytope: Training Step 100")
-    plt.legend(loc='upper left')
-    plt.savefig(os.path.join(ROOT_DIR, "figures", "Figure_4_trainstep_100.png"))
+    ax1 = axes[1]
+    plot_single_fig4(ax1, perturbed_space, polytope, l_final, u_final, titles[1])
 
     # now train the model for 800 epochs, bounds should get tighter...
-    model_trained = train_simple_ibp(model, X, y, train_eps=eps, target_kappa=0.5, warmup_steps=100, rampup_steps=200, epochs=800)
+    model_trained_800 = train_simple_ibp(copy.deepcopy(model), X, y, train_eps=eps, target_kappa=0.5, warmup_steps=100, rampup_steps=200, epochs=800)
     with torch.no_grad():
-        l_final, u_final = model_trained.forward_naive_IBP(lower[point_idx], upper[point_idx])
+        l_final, u_final = model_trained_800.forward_naive_IBP(lower[point_idx], upper[point_idx])
     with torch.no_grad():
-        polytope = model_trained.forward_clean(perturbed_space)
+        polytope = model_trained_800.forward_clean(perturbed_space)
     
-    
-    plt.figure(figsize=(5,5))
+    ax2 = axes[2]
+    plot_single_fig4(ax2, perturbed_space, polytope, l_final, u_final, titles[2], loc='upper right')
+    plt.tight_layout()
+    plt.savefig(os.path.join(ROOT_DIR, "figures", "Figure_4.png"))
+
+    # heat map of decision boundary of model on entire input space
+    plot_decision_boundaries()
+
+def plot_single_fig4(ax, perturbed_space, polytope, l_final, u_final, title, loc='upper left'):
     # perturbed_space[:,0] (perturbed_space[:,1]) are the perturbed x-values (y-values resp.) from input [x, y] in R^2 
-    plt.scatter(perturbed_space[:,0], perturbed_space[:,1], alpha=0.2, color='gray', label="Original perturbed space")
+    ax.scatter(perturbed_space[:,0], perturbed_space[:,1], alpha=0.2, color='gray', label="Original perturbed space")
     # polytope[:,0] (polytope[:,1]) are the perturbed x-values (y-values resp.) from input [x, y] in R^2 after a forward pass through the network
-    plt.scatter(polytope[:,0], polytope[:,1], alpha=0.2, color='red', label="Adversarial polytope")
+    ax.scatter(polytope[:,0], polytope[:,1], alpha=0.2, color='red', label="Adversarial polytope")
 
     # Plot IBP bounds as a bounding box around the final polytope
     rect_lower = l_final.squeeze(0)
     rect_upper = u_final.squeeze(0)
-    plt.plot([rect_lower[0], rect_upper[0], rect_upper[0], rect_lower[0], rect_lower[0]],
-            [rect_lower[1], rect_lower[1], rect_upper[1], rect_upper[1], rect_lower[1]],
-            color='green', linewidth=2, label="IBP bounds")
-    plt.xlabel("$z_{K,1}$ (Class 0 logits)")
-    plt.ylabel("$z_{K,2}$ (Class 1 logits)")
-    plt.grid(True, linestyle=':', color='0.75')
-    plt.title("IBP Bounds vs Adversarial Polytope: Training Step 800")
-    plt.legend(loc='upper right')
-    plt.savefig(os.path.join(ROOT_DIR, "figures", "Figure_4_trainstep_800.png"))
+    ax.plot(
+        [rect_lower[0], rect_upper[0], rect_upper[0], rect_lower[0], rect_lower[0]],
+        [rect_lower[1], rect_lower[1], rect_upper[1], rect_upper[1], rect_lower[1]],
+        color='green', linewidth=2, label="IBP bounds"
+    )
 
-    plot_decision_boundaries()
+    ax.set_xlabel("$z_{K,1}$ (Class 0 logits)")
+    ax.set_ylabel("$z_{K,2}$ (Class 1 logits)")
+    ax.set_title(title)
+    ax.grid(True, linestyle=':', color='0.75')
+    ax.legend(loc=loc)
 
 def plot_decision_boundaries():
     '''
@@ -147,7 +129,7 @@ def plot_decision_boundaries():
     ) 
     model_ibp = train_simple_ibp(model_ibp, X, y, train_eps=0.08, target_kappa=0.5, warmup_steps=100, rampup_steps=200, epochs=1000)
 
-    # get predictions for our input space
+    # get predictions of each point in input space
     with torch.no_grad():
         ibp_grid_logits = model_ibp.forward_clean(grid_points)
         std_grid_logits = model_std.forward(grid_points)
@@ -166,11 +148,11 @@ def plot_decision_boundaries():
 
         # plot training samples
         colors = ["red" if label == 1 else "blue" for label in y]
-        ax.scatter(X[:, :, 0], X[:, :, 1], c=colors, edgecolor="k", s=60)
+        ax.scatter(X[:, 0], X[:, 1], c=colors, edgecolor="k", s=60)
 
         # plot L_inf boxes around each input 
         eps = 0.08
-        for (x0, x1) in X[:, 0, :]:
+        for (x0, x1) in X:
             rect = plt.Rectangle(
                 (x0 - eps, x1 - eps),
                 2 * eps,
@@ -228,8 +210,8 @@ def _generate_samples_under_l_p_dist_constraints(num_samples=13, hidden_dim=1, i
         attempts += 1
     
     # stack all valid points into the final tensor
-    # torch.stack creates a new dimension giving (13, 1, 2)
-    return torch.stack(points_list)
+    # torch.stack creates a new dimension giving (batch_size, 1, 2), squeeze to get (batch_size, 2)
+    return torch.stack(points_list).squeeze(1)
 
 if __name__ == "__main__":
     figure4_plot()
