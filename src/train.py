@@ -5,11 +5,10 @@ from . import IBPSmallCNN, IBPLoss, build_linear_scheduler, data_loader_MNIST
 
 MNIST_TRAIN_DATALOADER, MNIST_TEST_DATALOADER = data_loader_MNIST()
 
-def train_mnist(cli_args, verbose=True):
+def train_mnist(model, cli_args, verbose=True):
     '''
-    Trains the small CNN model on the MNIST dataset in the same way as in (arXiv:1810.12715)
+    Trains CNN model on the MNIST dataset in the same way as in (arXiv:1810.12715)
     '''
-    model = IBPSmallCNN()
     optimizer = torch.optim.Adam(model.parameters(), lr=cli_args.adam_lr)
     lr_scheduler = torch.optim.lr_scheduler.MultiStepLR(
         optimizer, 

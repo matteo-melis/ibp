@@ -56,7 +56,7 @@ def test_loss_decreases():
     initial_rob_loss = loss_fn(model, train_batch[0], train_batch[1], eps=args.target_eps, kappa=args.target_kappa).item()
 
     # train model for 1 epoch
-    trained_model = train_mnist(args, verbose=False)
+    trained_model = train_mnist(model, args, verbose=False)
 
     # Compute final loss on same batch
     final_std_loss = loss_fn(trained_model, train_batch[0], train_batch[1], eps=0, kappa=1).item()
