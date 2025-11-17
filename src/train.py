@@ -1,11 +1,12 @@
 import torch
 import torch.nn as nn
 from tqdm import tqdm
-from . import IBPSmallCNN, IBPLoss, build_linear_scheduler, data_loader_MNIST
+from src.loss import IBPLoss
+from src.utils import build_linear_scheduler, data_loader_MNIST
 
 MNIST_TRAIN_DATALOADER, MNIST_TEST_DATALOADER = data_loader_MNIST()
 
-def train_mnist(model, cli_args, verbose=True):
+def train_mnist(model, loss_fn, cli_args, verbose=True):
     '''
     Trains CNN model on the MNIST dataset in the same way as in (arXiv:1810.12715)
     '''
@@ -15,7 +16,6 @@ def train_mnist(model, cli_args, verbose=True):
         milestones=cli_args.lr_decay_steps, 
         gamma=cli_args.adam_decay
     )
-    loss_fn = IBPLoss()
     
     global_step = 0
     for epoch in range(cli_args.epochs):
