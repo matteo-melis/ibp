@@ -57,7 +57,7 @@ class ExpressiveLoss(nn.Module):
         # Palma et. al 2023 use a large step size and 1 step to ensure the attack is at the edge of the perturbation radius
         num_steps = 1
         step_size = 10 * eps # this is giving meh results as opposed to doing more steps and standard step size like 0.1
-        x_adv = pgd_attack(copy.deepcopy(model), lower, upper, loss, num_steps, step_size)
+        x_adv = pgd_attack(model, lower, upper, loss, num_steps, step_size)
 
         # kappa * L(logits_{x_adv}, y_true)
         logits_adv = model.forward_clean(x_adv.detach())
@@ -71,3 +71,30 @@ class ExpressiveLoss(nn.Module):
 
         # L_reg = kappa * C.E-Loss(logits, y_true) + (1-kappa) * C.E-Loss(upperbound_logits, y_true)
         return l_adv + l_rob
+
+class AdversarialLoss(nn.Module):
+    def __init__(self, model, loss_fn=nn.CrossEntropyLoss(), n_steps=7, step_ratio=0.25):
+        super().__init__()
+        self.model = model
+        self.loss_fn = loss_fn
+        self.n_steps = n_steps
+        self.step_ratio = step_ratio
+
+    def forward(self, x, y, eps):
+        # If n_steps is 1 (FGSM), we usually take a step larger than eps to reach the boundary
+        if self.n_steps == 1:
+            step_size = 2 * eps 
+        else:
+            step_size = eps * self.step_ratio
+
+        self.model.eval()
+
+        lower = (x - eps).clamp(0, 1)
+        upper = (x + eps).clamp(0, 1)
+        loss = lambda logits: F.cross_entropy(logits, y, reduction='none')
+        
+        x_adv = pgd_attack(self.model, lower, upper, loss, self.n_steps, step_size)
+
+        self.model.train()
+        logits_adv = self.model(x_adv)
+        return self.loss_fn(logits_adv, y)

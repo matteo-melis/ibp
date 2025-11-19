@@ -6,17 +6,18 @@ import torch.nn as nn
 import matplotlib.pyplot as plt
 import random
 from random import randint
-from src import IBPNetwork, IBPSequential, IBPLinear, IBPReLU, train_simple_ibp, train_standard
-from src.train import train_standard
+from src.model import IBPNetwork
+from src.layers import IBPSequential, IBPLinear, IBPReLU
+from src.train import train_simple_ibp, train_standard, train_adversarial
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-torch.manual_seed(42)
-random.seed(42)
 
 def figure4_plot():
     '''
         Script to generate Figure 4 from original IBP paper (arXiv:1810.12715)
     ''' 
+    torch.manual_seed(42)
+    random.seed(42)
     batch_size = 13
     eps = 0.08
 
@@ -120,28 +121,32 @@ def plot_decision_boundaries():
     x_grid, y_grid = torch.meshgrid(xs, ys, indexing='xy')
     grid_points = torch.stack([x_grid.flatten(), y_grid.flatten()], dim=1)
 
-    # train a standard and IBP model for 1000 epochs
+    # train a standard, adv and IBP model for 1000 epochs
     model_std = nn.Sequential(nn.Linear(2, 100), nn.ReLU(), nn.Linear(100, 100), nn.ReLU(), nn.Linear(100, 100), nn.ReLU())
-    model_std = train_standard(model_std, X, y, epochs=1000)
+    model_adv = copy.deepcopy(model_std)
     model_ibp = IBPNetwork(
         hidden_layers=IBPSequential(IBPLinear(2, 100),IBPReLU(), IBPLinear(100, 100), IBPReLU(), IBPLinear(100, 100), IBPReLU()),
         final_layer=nn.Linear(100, 2)
     ) 
+    model_std = train_standard(model_std, X, y, epochs=1000)
     model_ibp = train_simple_ibp(model_ibp, X, y, train_eps=0.08, target_kappa=0.5, warmup_steps=100, rampup_steps=200, epochs=1000)
+    model_adv = train_adversarial(model_adv, X, y, epochs=1000)
 
     # get predictions of each point in input space
     with torch.no_grad():
         ibp_grid_logits = model_ibp.forward_clean(grid_points)
         std_grid_logits = model_std.forward(grid_points)
+        adv_grid_logits = model_adv.forward(grid_points)
     
     pred_grid_std = torch.argmax(std_grid_logits, dim=1).reshape(1000, 1000)
+    pred_grid_adv = torch.argmax(adv_grid_logits, dim=1).reshape(1000, 1000)
     pred_grid_ibp = torch.argmax(ibp_grid_logits, dim=1).reshape(1000, 1000)
 
-    fig, axs = plt.subplots(1, 2, figsize=(10, 5))
+    fig, axs = plt.subplots(1, 3, figsize=(15, 5))
     for ax, preds, title in zip(
         axs,
-        [pred_grid_std, pred_grid_ibp],
-        ["Standard training", "IBP robust training"]
+        [pred_grid_std, pred_grid_adv, pred_grid_ibp],
+        ["Standard training","Adversarial training", "IBP robust training"]
     ):
         # plot decision boundaries
         ax.contourf(x_grid, y_grid, preds, levels=1, cmap="coolwarm", alpha=0.5)
@@ -171,7 +176,7 @@ def plot_decision_boundaries():
         ax.set_aspect("equal")
 
     plt.tight_layout()
-    plt.savefig(os.path.join(ROOT_DIR, "figures", "decision_boundary.png"))
+    plt.savefig(os.path.join(ROOT_DIR, "figures", "decision_boundary_adversarial.png"))
 
 def _generate_samples_under_l_p_dist_constraints(num_samples=13, hidden_dim=1, input_dim=2, min_dist=0.08, lp_norm_setting=math.inf) -> torch.Tensor:
     '''

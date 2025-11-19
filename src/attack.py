@@ -1,6 +1,7 @@
 import torch
 import numpy as np
 from typing import Callable
+from src.model import IBPNetwork
 
 def pgd_attack(model, input_lb, input_ub, loss_function: Callable, n_steps, step_size):
     # Note that loss_function is assumed to return an entry per output coordinate (so no reduction e.g., mean)
@@ -17,8 +18,10 @@ def pgd_attack(model, input_lb, input_ub, loss_function: Callable, n_steps, step
             adv_input.requires_grad = True
             if adv_input.grad is not None:
                 adv_input.grad.zero_()
-
-            adv_outs = model.forward_clean(adv_input) 
+            if isinstance(model, IBPNetwork):
+                adv_outs = model.forward_clean(adv_input)
+            else:
+                adv_outs = model(adv_input) 
             obj = loss_function(adv_outs)
 
             attack_point = torch.where(
@@ -31,7 +34,10 @@ def pgd_attack(model, input_lb, input_ub, loss_function: Callable, n_steps, step
             adv_input = torch.max(torch.min(adv_input, input_ub), input_lb).detach_()
 
     if n_steps > 1:
-        adv_outs = model.forward_clean(adv_input)
+        if isinstance(model, IBPNetwork):
+            adv_outs = model.forward_clean(adv_input) 
+        else:
+            adv_outs = model(adv_input)
         
         obj = loss_function(adv_outs)
         attack_point = torch.where(

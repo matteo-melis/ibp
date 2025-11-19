@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 from tqdm import tqdm
-from src.loss import IBPLoss
+from src.loss import IBPLoss, AdversarialLoss
 from src.utils import build_linear_scheduler, data_loader_MNIST
 
 MNIST_TRAIN_DATALOADER, MNIST_TEST_DATALOADER = data_loader_MNIST()
@@ -102,6 +102,29 @@ def train_simple_ibp(model, X_clean, y_labels, train_eps, target_kappa, warmup_s
             )
         optimizer.zero_grad()
         loss = loss_fn(model, X_clean, y_labels, eps, kappa)
+        loss.backward()
+        optimizer.step()
+        step += 1
+
+        if i % 20 == 0:
+            pbar.set_postfix({"loss": f"{loss.item():.4f}"})
+
+    if verbose:
+        print(f"Training complete. Final Loss: {loss.item():.4f}")
+
+    return model
+
+def train_adversarial(model, X_clean, y_labels, epochs=100, train_eps=0.08, n_steps=7, step_ratio=0.25, verbose=True):
+    X_clean = X_clean.squeeze()
+    y_labels = y_labels.squeeze()
+    optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+    loss_criterion = AdversarialLoss(model=model, n_steps=n_steps, step_ratio=step_ratio)
+
+    step = 0
+    pbar = tqdm(range(epochs), desc="Training", disable=not verbose)
+    for i in pbar:
+        optimizer.zero_grad()
+        loss = loss_criterion.forward(X_clean, y_labels, train_eps)
         loss.backward()
         optimizer.step()
         step += 1
